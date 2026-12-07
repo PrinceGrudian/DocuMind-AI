@@ -7,7 +7,12 @@ import requests
 import streamlit as st
 from dotenv import load_dotenv
 
-from frontend.api import get_api_timeout_seconds, request_exception_message
+try:
+    from frontend.api import get_api_timeout_seconds, request_exception_message
+except ModuleNotFoundError as exc:
+    if exc.name != "frontend":
+        raise
+    from api import get_api_timeout_seconds, request_exception_message
 
 load_dotenv()
 
@@ -109,7 +114,7 @@ st.markdown(
 def api_url() -> str:
     return st.sidebar.text_input(
         "Backend URL",
-        value=os.getenv("DOCUMIND_API_URL", "http://127.0.0.1:8000"),
+        value=os.getenv("DOCUMIND_API_URL", "https://documind-ai-ih0l.onrender.com"),
         help="Address of the DocuMind FastAPI service.",
     ).rstrip("/")
 
