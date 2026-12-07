@@ -1,0 +1,29 @@
+{
+  "document": "sample_handbook.txt",
+  "questions": [
+    {
+      "question": "How soon must an employee submit an expense claim?",
+      "answerable": true,
+      "reference_answer": "Expense claims must be submitted within 30 calendar days.",
+      "relevant_page": 1
+    },
+    {
+      "question": "What is the daily meal reimbursement limit?",
+      "answerable": true,
+      "reference_answer": "The meal reimbursement limit is 55 US dollars per traveler per day.",
+      "relevant_page": 1
+    },
+    {
+      "question": "How many annual leave days do full-time employees receive?",
+      "answerable": true,
+      "reference_answer": "Full-time employees receive 20 days of annual leave per year.",
+      "relevant_page": 1
+    },
+    {
+      "question": "What is the parental leave duration?",
+      "answerable": false,
+      "reference_answer": "",
+      "relevant_page": null
+    }
+  ]
+}

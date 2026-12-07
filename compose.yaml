@@ -1,0 +1,66 @@
+services:
+  api:
+    build: .
+    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DOCUMIND_APP_NAME: ${DOCUMIND_APP_NAME:-DocuMind AI}
+      DOCUMIND_APP_VERSION: ${DOCUMIND_APP_VERSION:-0.1.0}
+      DOCUMIND_LLM_MODEL: ${DOCUMIND_LLM_MODEL:-Qwen/Qwen2.5-3B-Instruct}
+      DOCUMIND_LLM_PROVIDER: ${DOCUMIND_LLM_PROVIDER:-local}
+      DOCUMIND_LLM_ENDPOINT_URL: ${DOCUMIND_LLM_ENDPOINT_URL:-}
+      DOCUMIND_LLM_ENDPOINT_API_KEY: ${DOCUMIND_LLM_ENDPOINT_API_KEY:-}
+      DOCUMIND_LLM_ENDPOINT_TIMEOUT_SECONDS: ${DOCUMIND_LLM_ENDPOINT_TIMEOUT_SECONDS:-120}
+      DOCUMIND_LLM_ENDPOINT_TLS_VERIFY: ${DOCUMIND_LLM_ENDPOINT_TLS_VERIFY:-true}
+      DOCUMIND_LLM_TEMPERATURE: ${DOCUMIND_LLM_TEMPERATURE:-0.0}
+      DOCUMIND_EMBEDDING_MODEL: ${DOCUMIND_EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      DOCUMIND_MODEL_DEVICE: ${DOCUMIND_MODEL_DEVICE:-auto}
+      DOCUMIND_LOG_LEVEL: ${DOCUMIND_LOG_LEVEL:-INFO}
+      DOCUMIND_UPLOAD_DIR: /app/data/uploads
+      DOCUMIND_DATABASE_PATH: /app/database/documind.db
+      DOCUMIND_MAX_UPLOAD_BYTES: ${DOCUMIND_MAX_UPLOAD_BYTES:-20971520}
+      DOCUMIND_CHROMA_PATH: /app/data/chroma
+      DOCUMIND_CHROMA_COLLECTION: ${DOCUMIND_CHROMA_COLLECTION:-documind_chunks}
+      DOCUMIND_CHUNK_SIZE_WORDS: ${DOCUMIND_CHUNK_SIZE_WORDS:-250}
+      DOCUMIND_CHUNK_OVERLAP_WORDS: ${DOCUMIND_CHUNK_OVERLAP_WORDS:-40}
+      DOCUMIND_RETRIEVAL_TOP_K: ${DOCUMIND_RETRIEVAL_TOP_K:-5}
+      DOCUMIND_RETRIEVAL_MAX_DISTANCE: ${DOCUMIND_RETRIEVAL_MAX_DISTANCE:-0.7}
+      DOCUMIND_MAX_INPUT_TOKENS: ${DOCUMIND_MAX_INPUT_TOKENS:-8192}
+      DOCUMIND_MAX_OUTPUT_TOKENS: ${DOCUMIND_MAX_OUTPUT_TOKENS:-512}
+      HF_HOME: /home/documind/.cache/huggingface
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./database:/app/database
+      - model_cache:/home/documind/.cache/huggingface
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build: .
+    command:
+      [
+        "streamlit",
+        "run",
+        "frontend/app.py",
+        "--server.address=0.0.0.0",
+        "--server.port=8501",
+        "--browser.gatherUsageStats=false"
+      ]
+    environment:
+      DOCUMIND_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8501:8501"
+
+volumes:
+  model_cache:
