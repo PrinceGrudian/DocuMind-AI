@@ -7,6 +7,8 @@ import requests
 import streamlit as st
 from dotenv import load_dotenv
 
+from frontend.api import get_api_timeout_seconds, request_exception_message
+
 load_dotenv()
 
 st.set_page_config(
@@ -129,13 +131,21 @@ def request_error(response: requests.Response) -> str:
 
 def load_documents(base_url: str) -> list[dict[str, object]]:
     try:
-        response = requests.get(f"{base_url}/documents", timeout=5)
+        response = requests.get(
+            f"{base_url}/documents", timeout=api_timeout_seconds
+        )
         response.raise_for_status()
     except requests.RequestException as exc:
-        st.error(f"Could not load the document library: {exc}")
+        st.error(request_exception_message("Loading the document library", exc))
         return []
     return response.json()
 
+
+try:
+    api_timeout_seconds = get_api_timeout_seconds()
+except ValueError as exc:
+    st.error(f"Invalid DOCUMIND_API_TIMEOUT_SECONDS: {exc}")
+    st.stop()
 
 base_url = api_url()
 max_upload_bytes = int(
@@ -146,14 +156,18 @@ max_upload_size_mb = max(1, math.ceil(max_upload_bytes / (1024 * 1024)))
 with st.sidebar:
     st.markdown("### System status")
     try:
-        health_response = requests.get(f"{base_url}/health", timeout=3)
+        health_response = requests.get(
+            f"{base_url}/health", timeout=api_timeout_seconds
+        )
         health_response.raise_for_status()
         st.success("API online")
     except requests.RequestException as exc:
-        st.error(f"API unavailable: {exc}")
+        st.error(request_exception_message("Checking API health", exc))
 
     try:
-        model_response = requests.get(f"{base_url}/model-info", timeout=3)
+        model_response = requests.get(
+            f"{base_url}/model-info", timeout=api_timeout_seconds
+        )
         model_response.raise_for_status()
         model_info = model_response.json()
         st.caption("Configured models")
@@ -168,7 +182,7 @@ with st.sidebar:
             f"{'loaded' if model_info['embedding_model_loaded'] else 'lazy'}"
         )
     except requests.RequestException as exc:
-        st.caption(f"Model information unavailable: {exc}")
+        st.caption(request_exception_message("Loading model information", exc))
 
 documents = load_documents(base_url)
 
@@ -233,7 +247,7 @@ with library_tab:
                     else:
                         st.error(request_error(response))
                 except requests.RequestException as exc:
-                    st.error(f"Upload failed: {exc}")
+                    st.error(request_exception_message("Uploading document", exc))
 
     with info_column:
         st.subheader("Processing pipeline")
@@ -278,13 +292,13 @@ with library_tab:
                         else:
                             st.error(request_error(response))
                     except requests.RequestException as exc:
-                        st.error(f"Reindex failed: {exc}")
+                        st.error(request_exception_message("Reindexing document", exc))
             with delete_action:
                 if st.button("Delete", key=f"delete-{document_id}"):
                     try:
                         response = requests.delete(
                             f"{base_url}/documents/{document_id}",
-                            timeout=30,
+                            timeout=api_timeout_seconds,
                         )
                         if response.ok:
                             st.success("Document deleted.")
@@ -292,7 +306,7 @@ with library_tab:
                         else:
                             st.error(request_error(response))
                     except requests.RequestException as exc:
-                        st.error(f"Delete failed: {exc}")
+                        st.error(request_exception_message("Deleting document", exc))
 
 with assistant_tab:
     st.subheader("Ask a question")
@@ -359,16 +373,18 @@ with assistant_tab:
                 else:
                     st.error(request_error(response))
             except requests.RequestException as exc:
-                st.error(f"Question failed: {exc}")
+                st.error(request_exception_message("Answering the question", exc))
 
 with system_tab:
     st.subheader("Runtime configuration")
     try:
-        response = requests.get(f"{base_url}/model-info", timeout=3)
+        response = requests.get(
+            f"{base_url}/model-info", timeout=api_timeout_seconds
+        )
         response.raise_for_status()
         st.json(response.json())
     except requests.RequestException as exc:
-        st.warning(f"Could not retrieve model status: {exc}")
+        st.warning(request_exception_message("Retrieving model status", exc))
     st.markdown(
         """
         - Models load only when indexing or answering requires them.

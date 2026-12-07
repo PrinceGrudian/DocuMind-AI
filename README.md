@@ -97,6 +97,7 @@ Copy optional overrides from `.env.example`. The main settings are:
 | `DOCUMIND_MAX_INPUT_TOKENS` | `8192` | Application prompt input cap |
 | `DOCUMIND_MAX_OUTPUT_TOKENS` | `512` | Generation output cap |
 | `DOCUMIND_MAX_UPLOAD_BYTES` | `20971520` | Maximum upload size (20 MiB) |
+| `DOCUMIND_API_TIMEOUT_SECONDS` | `120` | Timeout for frontend health, status, library, and delete requests |
 
 Chunk size and overlap are word-based, not tokenizer token counts. The configured
 input/output limits are application caps, not claims about the model's native context
