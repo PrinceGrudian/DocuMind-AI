@@ -35,6 +35,7 @@ def test_model_info_reports_configuration_without_loading_models() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "llm_model": "test/llm",
+        "llm_provider": "local",
         "embedding_model": "test/embeddings",
         "device": "cpu",
         "model_loaded": False,

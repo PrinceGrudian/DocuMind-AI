@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-    UI[Streamlit dashboard] -->|HTTP| API[FastAPI]
+    UI[Streamlit chat UI] -->|HTTP| API[FastAPI]
     API --> DS[Document service]
     DS --> DP[PDF / UTF-8 TXT extraction]
     DP --> SQL[(SQLite metadata + page text)]
@@ -15,6 +15,9 @@ flowchart LR
     QA --> PROMPT[Grounded prompt builder]
     PROMPT --> LLM[Lazy Hugging Face Qwen inference]
     LLM --> API
+    API --> CHAT[General chat + conversation API]
+    CHAT --> LLM
+    CHAT --> SQL
     API -->|answers + source IDs/pages| UI
 ```
 
@@ -38,6 +41,25 @@ flowchart LR
 4. The prompt marks retrieved excerpts as untrusted evidence, includes source IDs,
    and directs the model to abstain when evidence is insufficient.
 5. The answer and a separate list of source document/page references are returned.
+
+## Chat modes and conversation history
+
+Normal Chat sends the recent conversation turns and the new question to the existing
+Qwen generator directly. It does not call the embedding model or ChromaDB. Document
+Chat uses the retrieval flow above and returns only citations from retrieved chunks;
+insufficient evidence produces an explicit abstention.
+
+Conversations, messages, selected document IDs, and message citations are persisted
+in SQLite. Normal and document exchanges share the conversation API while selecting
+different model paths. The original `POST /chat` endpoint remains available for
+clients that need stateless document Q&A.
+
+## Deployment
+
+The Streamlit frontend reads its FastAPI base URL from `DOCUMIND_API_URL`; the
+deployment URL is not embedded in the frontend. Set it to the backend service URL
+in Streamlit Community Cloud or Docker Compose. Model endpoint credentials remain
+in the backend environment and are not returned by the system-information API.
 
 Model weights are loaded lazily, on first indexing or generation request—not when the
 API or UI starts. The API can therefore be health-checked and its system endpoints

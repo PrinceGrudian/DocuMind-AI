@@ -1,10 +1,11 @@
 # DocuMind AI
 
-DocuMind AI is a local-first document question-answering application. It processes
-PDF and UTF-8 TXT files, indexes page-grounded chunks, retrieves relevant passages
-with semantic vector search, and answers questions with document/page references.
-It uses FastAPI, Streamlit, SQLite, ChromaDB, Sentence Transformers, and a
-configurable Hugging Face causal language model.
+DocuMind AI is a chat-first AI assistant with separate Normal Chat and Document
+Chat modes. Normal Chat answers general questions using the configured Qwen model.
+Document Chat retrieves page-grounded passages from uploaded PDF and UTF-8 TXT
+files and cites the source documents. The application uses FastAPI, Streamlit,
+SQLite, ChromaDB, Sentence Transformers, and a configurable Hugging Face causal
+language model.
 
 The default generation candidate is `Qwen/Qwen2.5-3B-Instruct`; the embedding model
 is `sentence-transformers/all-MiniLM-L6-v2`. Models are not downloaded at process
@@ -29,9 +30,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The existing `.env` file is not overwritten by setup. It is currently empty in this
-workspace; copy values from [`.env.example`](.env.example) into it if you want to
-override defaults. Do not put credentials in the example file.
+Optional configuration can be supplied through environment variables or a local
+`.env` file. Do not commit credentials or API keys.
 
 For CUDA, install the PyTorch build appropriate for the installed CUDA runtime using
 the official PyTorch installation selector, then install the remaining project
@@ -48,11 +48,14 @@ Start the backend in one PowerShell window:
 Start the dashboard in another:
 
 ```powershell
+$env:DOCUMIND_API_URL = "http://127.0.0.1:8000"
 .\.venv\Scripts\python.exe -m streamlit run frontend\app.py
 ```
 
-The dashboard opens at `http://localhost:8501`. The API is at
-`http://localhost:8000`; interactive API documentation is at `/docs`.
+The chat interface opens at `http://localhost:8501`. The API is at
+`http://localhost:8000`; interactive API documentation is at `/docs`. The
+frontend backend URL is configurable with `DOCUMIND_API_URL` or in its sidebar.
+It has no hard-coded deployment endpoint.
 
 ## API
 
@@ -65,11 +68,23 @@ The dashboard opens at `http://localhost:8501`. The API is at
 | `POST` | `/documents/{document_id}/index` | Retry indexing a previously extracted document |
 | `DELETE` | `/documents/{document_id}` | Remove the original, page text, metadata, and vectors |
 | `POST` | `/chat` | Retrieve evidence and generate a grounded answer |
+| `GET` | `/conversations` | List or search persisted conversation titles |
+| `POST` | `/conversations` | Create a normal or document chat |
+| `GET` | `/conversations/{conversation_id}` | Retrieve a conversation and its messages |
+| `PATCH` | `/conversations/{conversation_id}` | Rename a conversation or update its mode/documents |
+| `DELETE` | `/conversations/{conversation_id}` | Delete a conversation and its messages |
+| `POST` | `/conversations/{conversation_id}/messages` | Generate and persist a chat exchange |
 
 `POST /chat` accepts a question, optional document IDs, optional `top_k`, and recent
 user/assistant turns for resolving conversational references. History is not treated
 as evidence. The response includes the answer, an abstention flag, and source records
 with document ID, filename, page number, relevance score, and excerpt.
+
+Conversations and their messages are stored in the configured SQLite database.
+Normal Chat calls the existing Qwen generator directly and does not invoke document
+embeddings or retrieval. Document Chat uses the existing MiniLM/ChromaDB pipeline;
+when evidence is insufficient, it abstains rather than supplying a general-knowledge
+answer. The legacy `/chat` document-Q&A endpoint remains available.
 
 An upload is only reported as indexed after extraction, embedding, and vector storage
 complete. If indexing fails, the document remains visible with `indexing_failed`;
@@ -77,7 +92,8 @@ the API returns an error rather than claiming success.
 
 ## Configuration and pipeline
 
-Copy optional overrides from `.env.example`. The main settings are:
+Set optional overrides in the backend environment or a local `.env` file. The main
+settings are:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -97,7 +113,8 @@ Copy optional overrides from `.env.example`. The main settings are:
 | `DOCUMIND_MAX_INPUT_TOKENS` | `8192` | Application prompt input cap |
 | `DOCUMIND_MAX_OUTPUT_TOKENS` | `512` | Generation output cap |
 | `DOCUMIND_MAX_UPLOAD_BYTES` | `20971520` | Maximum upload size (20 MiB) |
-| `DOCUMIND_API_TIMEOUT_SECONDS` | `120` | Timeout for frontend health, status, library, and delete requests |
+| `DOCUMIND_API_TIMEOUT_SECONDS` | `120` | Default frontend API timeout; model and upload operations allow up to 600 seconds |
+| `DOCUMIND_API_URL` | unset | FastAPI URL used by the Streamlit frontend |
 
 Chunk size and overlap are word-based, not tokenizer token counts. The configured
 input/output limits are application caps, not claims about the model's native context
@@ -107,6 +124,13 @@ model's actual dimension is reported after the first embedding operation.
 
 See [the architecture overview](docs/architecture.md) for the ingestion and question
 answering flow.
+
+For Streamlit Community Cloud, set `DOCUMIND_API_URL` to the deployed FastAPI URL.
+Configure the backend model, database, upload, and vector-store environment variables
+on the backend deployment (for example Render). Keep model endpoint credentials
+server-side; `/model-info` and the frontend settings panel never return API keys.
+Persistent storage must be configured on the backend host for document files,
+ChromaDB, and SQLite conversations to survive restarts.
 
 ## Model, compute, and limitations
 

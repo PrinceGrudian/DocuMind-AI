@@ -138,6 +138,37 @@ class RagService:
             abstained=abstained,
         )
 
+    def answer_general(
+        self,
+        question: str,
+        history: list[ConversationTurn] | None = None,
+    ) -> str:
+        """Answer a normal chat message without embedding or document retrieval."""
+        if not question.strip():
+            raise ValueError("Question must not be empty")
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are DocuMind AI, a helpful conversational assistant. "
+                    "Answer general questions naturally and clearly, including "
+                    "technical questions. Use conversation history for context. "
+                    "Do not claim an answer came from uploaded documents or "
+                    "invent document citations."
+                ),
+            }
+        ]
+        for turn in (history or [])[-4:]:
+            if turn.role in {"user", "assistant"}:
+                messages.append(
+                    {"role": turn.role, "content": turn.content[:1000]}
+                )
+        messages.append({"role": "user", "content": question.strip()})
+        try:
+            return self.generator.generate(messages)
+        except ModelUnavailableError as exc:
+            raise RagServiceError(str(exc)) from exc
+
     def delete_document(self, document_id: str) -> None:
         try:
             self.vector_store.delete_document(document_id)
