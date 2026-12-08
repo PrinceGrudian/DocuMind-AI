@@ -1,5 +1,6 @@
 """SQLite persistence for chat conversations and their message history."""
 
+import builtins
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
@@ -113,7 +114,7 @@ class SQLiteConversationRepository:
     def create(
         self,
         mode: ChatMode,
-        document_ids: list[str],
+        document_ids: builtins.list[str],
         timestamp: str,
     ) -> ConversationRecord:
         conversation_id = str(uuid4())
@@ -147,7 +148,7 @@ class SQLiteConversationRepository:
             ).fetchone()
             return self._conversation(row) if row else None
 
-    def list(self, search: str = "") -> list[ConversationRecord]:
+    def list(self, search: str = "") -> builtins.list[ConversationRecord]:
         with self._connection() as connection:
             if search:
                 escaped_search = (
@@ -169,7 +170,7 @@ class SQLiteConversationRepository:
                 ).fetchall()
             return [self._conversation(row) for row in rows]
 
-    def messages(self, conversation_id: str) -> list[MessageRecord]:
+    def messages(self, conversation_id: str) -> builtins.list[MessageRecord]:
         with self._connection() as connection:
             rows = connection.execute(
                 """
@@ -188,7 +189,7 @@ class SQLiteConversationRepository:
         *,
         title: str | None = None,
         mode: ChatMode | None = None,
-        document_ids: list[str] | None = None,
+        document_ids: builtins.list[str] | None = None,
     ) -> ConversationRecord | None:
         with self._connection() as connection:
             existing = connection.execute(
@@ -226,7 +227,7 @@ class SQLiteConversationRepository:
         conversation_id: str,
         question: str,
         answer: str,
-        sources: list[dict[str, object]],
+        sources: builtins.list[dict[str, object]],
         mode: ChatMode,
         timestamp: str,
         *,
